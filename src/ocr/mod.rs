@@ -23,8 +23,8 @@ pub enum ExtractError {
     #[error("provider {0} non-OK status: {1}")]
     ProviderStatus(&'static str, StatusCode),
 
-    #[error("provider {0} decode: {1}")]
-    ProviderDecode(&'static str, String),
+    #[error("provider {0} decode: {1}, body: {2}")]
+    ProviderDecode(&'static str, String, String),
 
     #[error("rate limited by provider {0}")]
     RateLimited(&'static str),
@@ -251,7 +251,7 @@ async fn call_openrouter(
     let base = env::var("OPENROUTER_BASE_URL")
         .unwrap_or_else(|_| "https://openrouter.ai/api/v1".to_string());
     let api_key = env::var("OPENROUTER_API_KEY").map_err(|_| {
-        ExtractError::ProviderDecode("openrouter", "missing OPENROUTER_API_KEY".into())
+        ExtractError::ProviderDecode("openrouter", "missing OPENROUTER_API_KEY".into(), "".into())
     })?;
     let model = env::var("OPENROUTER_MODEL").unwrap_or_else(|_| model_arg_fallback.to_string());
 
@@ -276,10 +276,20 @@ async fn call_openrouter(
         return Err(ExtractError::ProviderStatus("openrouter", resp.status()));
     }
 
-    let parsed: OAChatResponse = resp
-        .json()
+    // 1. Consume the response body as a string first
+    let raw_text = resp
+        .text()
         .await
-        .map_err(|e| ExtractError::ProviderDecode("openrouter", e.to_string()))?;
+        .map_err(|e| ExtractError::ProviderDecode("openrouter", e.to_string(), String::new()))?;
+
+    // 2. Attempt to parse the string into your struct
+    let parsed: OAChatResponse = serde_json::from_str(&raw_text).map_err(|e| {
+        ExtractError::ProviderDecode(
+            "openrouter",
+            e.to_string(),
+            raw_text, // You now have the raw text available to include in your error!
+        )
+    })?;
 
     let text = parsed
         .choices
@@ -300,8 +310,9 @@ async fn call_groq(
 ) -> Result<String> {
     let base =
         env::var("GROQ_BASE_URL").unwrap_or_else(|_| "https://api.groq.com/openai/v1".to_string());
-    let api_key = env::var("GROQ_API_KEY")
-        .map_err(|_| ExtractError::ProviderDecode("groq", "missing GROQ_API_KEY".into()))?;
+    let api_key = env::var("GROQ_API_KEY").map_err(|_| {
+        ExtractError::ProviderDecode("groq", "missing GROQ_API_KEY".into(), "".into())
+    })?;
     let model = env::var("GROQ_MODEL").unwrap_or_else(|_| model_arg_fallback.to_string());
 
     let url = format!("{}/chat/completions", base);
@@ -321,10 +332,20 @@ async fn call_groq(
         return Err(ExtractError::ProviderStatus("groq", resp.status()));
     }
 
-    let parsed: OAChatResponse = resp
-        .json()
+    // 1. Consume the response body as a string first
+    let raw_text = resp
+        .text()
         .await
-        .map_err(|e| ExtractError::ProviderDecode("groq", e.to_string()))?;
+        .map_err(|e| ExtractError::ProviderDecode("groq", e.to_string(), String::new()))?;
+
+    // 2. Attempt to parse the string into your struct
+    let parsed: OAChatResponse = serde_json::from_str(&raw_text).map_err(|e| {
+        ExtractError::ProviderDecode(
+            "groq",
+            e.to_string(),
+            raw_text, // You now have the raw text available to include in your error!
+        )
+    })?;
 
     let text = parsed
         .choices

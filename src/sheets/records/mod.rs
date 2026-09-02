@@ -61,6 +61,12 @@ impl<'a> Records<'a> {
         Ok(player)
     }
 
+    pub async fn is_user_message_registered(&self, user_message_id: u64) -> Result<bool, DataFetchError> {
+        let records = self.get_all().await?;
+        Ok(records.iter().any(|r| r.user_message_id == user_message_id))
+    }
+
+
     pub async fn create(
         &self,
         user_message_id: u64,

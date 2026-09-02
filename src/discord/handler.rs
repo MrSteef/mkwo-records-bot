@@ -7,10 +7,19 @@ use serenity::{
 };
 
 use crate::{
-    discord::interactions::{self, autocompletes::track, commands::{play, refresh, update_time}, messages},
+    discord::{
+        catchup,
+        interactions::{
+            self,
+            autocompletes::track,
+            commands::{play, refresh, register, update_time},
+            messages,
+        },
+    },
     sheets::gsheet::GSheet,
 };
 
+#[derive(Clone)]
 pub struct Handler {
     pub gsheet: GSheet,
     pub track_name_list: Vec<String>,
@@ -46,12 +55,14 @@ impl EventHandler for Handler {
         play::register(&ctx.http, guild).await.unwrap();
         refresh::register(&ctx.http, guild).await.unwrap();
         update_time::register(&ctx.http, guild).await.unwrap();
+        register::register(&ctx.http, guild).await.unwrap();
+
+        tokio::spawn(catchup::run_catchup(ctx, self.clone()));
     }
 
     async fn message(&self, ctx: Context, msg: Message) {
         messages::image::handle_message(&ctx, &msg, &self).await;
     }
-
 
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
         match interaction {
@@ -59,6 +70,7 @@ impl EventHandler for Handler {
                 "play" => play::handle(&ctx, &cmd, &self).await,
                 "refresh" => refresh::handle(&ctx, &cmd, &self).await,
                 "update_time" => update_time::handle(&ctx, &cmd, &self).await,
+                "register" => register::handle(&ctx, &cmd, &self).await,
                 _ => {}
             },
             Interaction::Autocomplete(ac) => match ac
@@ -81,3 +93,4 @@ impl EventHandler for Handler {
         }
     }
 }
+

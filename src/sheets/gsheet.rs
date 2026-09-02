@@ -20,6 +20,7 @@ use super::players::Players;
 use super::tracks::Tracks;
 use super::records::Records;
 
+#[derive(Clone)]
 pub struct GSheet {
     pub sheets: Arc<Mutex<Sheets<HttpsConnector<HttpConnector>>>>,
     pub document_id: String,
